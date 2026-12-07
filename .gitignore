@@ -6,3 +6,7 @@ build/
 build-web/
 *.log
 *.zip
+
+build-servlet/
+test-build/
+test-build-r2/

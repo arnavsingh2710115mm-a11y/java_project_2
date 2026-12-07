@@ -3,9 +3,23 @@
   "configurations": [
     {
       "type": "java",
-      "name": "Java Quiz Platform",
+      "name": "Review 2 Servlet Portal (Browser)",
+      "request": "launch",
+      "mainClass": "quiz.servlet.ServletContainer",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "type": "java",
+      "name": "Review 1 Desktop GUI (Swing)",
       "request": "launch",
       "mainClass": "quiz.Main",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "type": "java",
+      "name": "Run Review 2 Servlet Tests",
+      "request": "launch",
+      "mainClass": "quiz.Review2ServletTest",
       "cwd": "${workspaceFolder}"
     }
   ]

@@ -1,6 +1,6 @@
 # Browser / hosted edition
 
-The connected web edition is now included. Read [WEB_START_HERE.md](WEB_START_HERE.md) for online PostgreSQL, deployment, and browser pages. The original desktop instructions are preserved below.
+The Review 2 Servlet web portal is included (`run-servlet.bat`). Read [REVIEW2.md](REVIEW2.md) and [BEGINNER_GUIDE_REVIEW2.md](BEGINNER_GUIDE_REVIEW2.md) for the browser edition. The original Review 1 desktop instructions are preserved below.
 
 # Java Quiz Platform — Review 1
 

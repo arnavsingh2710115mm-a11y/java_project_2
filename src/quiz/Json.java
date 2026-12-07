@@ -1,84 +1,309 @@
+/*
+ * Kept for Review 2: required by WebStore (quiz snapshots and answers)
+ * and ProjectTest (user profile JSON serialization checks).
+ */
 package quiz;
 
-import java.util.*;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-/** Small JSON codec so the web layer needs no extra library. */
+/**
+ * Lightweight, dependency-free JSON encoder and decoder.
+ * <p>
+ * Kept for Review 2 because {@link WebStore} uses it to serialize quiz snapshots and saved
+ * answers in SQL, and {@code ProjectTest} verifies user profile JSON serialization with it.
+ */
 public final class Json {
-    private Json() {}
+
+    private Json() {
+        // Utility class
+    }
+
+    /**
+     * Parses a JSON string into Java objects ({@link Map}, {@link List}, {@link String},
+     * {@link BigDecimal}, {@link Boolean}, or {@code null}).
+     *
+     * @param source JSON text to parse
+     * @return decoded Java value
+     */
     public static Object parse(String source) {
-        Parser p = new Parser(source); Object value = p.value(0); p.space();
-        if (p.pos != source.length()) throw new IllegalArgumentException("Invalid JSON.");
+        Parser parser = new Parser(source);
+        Object value = parser.value(0);
+        parser.skipWhitespace();
+        if (parser.position != source.length()) {
+            throw new IllegalArgumentException("Invalid JSON.");
+        }
         return value;
     }
+
+    /**
+     * Serializes a Java value into a compact JSON string.
+     *
+     * @param value value to encode
+     * @return JSON string representation
+     */
     public static String write(Object value) {
-        if (value == null) return "null";
-        if (value instanceof String s) {
-            StringBuilder b = new StringBuilder("\"");
-            for (char c : s.toCharArray()) switch (c) {
-                case '"' -> b.append("\\\""); case '\\' -> b.append("\\\\");
-                case '\n' -> b.append("\\n"); case '\r' -> b.append("\\r"); case '\t' -> b.append("\\t");
-                default -> { if (c < 32) b.append(String.format("\\u%04x", (int)c)); else b.append(c); }
-            }
-            return b.append('"').toString();
+        if (value == null) {
+            return "null";
         }
-        if (value instanceof Number || value instanceof Boolean) return value.toString();
-        if (value instanceof Map<?,?> map) {
-            List<String> parts = new ArrayList<>();
-            map.forEach((k,v) -> parts.add(write(k.toString()) + ":" + write(v)));
-            return "{" + String.join(",", parts) + "}";
+        if (value instanceof String text) {
+            return encodeString(text);
         }
-        if (value instanceof Iterable<?> list) {
-            List<String> parts = new ArrayList<>(); list.forEach(v -> parts.add(write(v)));
-            return "[" + String.join(",", parts) + "]";
+        if (value instanceof Number || value instanceof Boolean) {
+            return value.toString();
         }
-        if (value instanceof Object[] a) return write(Arrays.asList(a));
+        if (value instanceof Map<?, ?> map) {
+            List<String> entries = new ArrayList<>();
+            map.forEach((key, entryValue) -> entries.add(write(key.toString()) + ":" + write(entryValue)));
+            return "{" + String.join(",", entries) + "}";
+        }
+        if (value instanceof Iterable<?> iterable) {
+            List<String> items = new ArrayList<>();
+            iterable.forEach(item -> items.add(write(item)));
+            return "[" + String.join(",", items) + "]";
+        }
+        if (value instanceof Object[] array) {
+            return write(Arrays.asList(array));
+        }
         throw new IllegalArgumentException("Unsupported JSON value.");
     }
-    @SuppressWarnings("unchecked") public static Map<String,Object> object(Object v) {
-        if (!(v instanceof Map)) throw new IllegalArgumentException("Expected an object.");
-        return (Map<String,Object>) v;
+
+    /**
+     * Validates that a parsed JSON value is a JSON object and returns it as a map.
+     *
+     * @param value parsed JSON value
+     * @return map representing the JSON object
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> object(Object value) {
+        if (!(value instanceof Map)) {
+            throw new IllegalArgumentException("Expected an object.");
+        }
+        return (Map<String, Object>) value;
     }
-    public static String string(Map<String,Object> m, String key) {
-        if (!(m.get(key) instanceof String s)) throw new IllegalArgumentException("Missing field: " + key);
-        return s;
+
+    /**
+     * Reads a required string property from a decoded JSON object map.
+     *
+     * @param map decoded JSON object
+     * @param key property name
+     * @return string value
+     */
+    public static String string(Map<String, Object> map, String key) {
+        if (!(map.get(key) instanceof String text)) {
+            throw new IllegalArgumentException("Missing field: " + key);
+        }
+        return text;
     }
-    public static int number(Map<String,Object> m, String key) {
-        if (!(m.get(key) instanceof Number n) || n.doubleValue() != n.intValue())
+
+    /**
+     * Reads a required integer property from a decoded JSON object map.
+     *
+     * @param map decoded JSON object
+     * @param key property name
+     * @return integer value
+     */
+    public static int number(Map<String, Object> map, String key) {
+        if (!(map.get(key) instanceof Number num) || num.doubleValue() != num.intValue()) {
             throw new IllegalArgumentException("Invalid number: " + key);
-        return n.intValue();
+        }
+        return num.intValue();
     }
-    private static class Parser {
-        final String s; int pos;
-        Parser(String s) { this.s=s; }
-        void space() { while(pos<s.length() && Character.isWhitespace(s.charAt(pos))) pos++; }
-        boolean consume(char c) { space(); if(pos<s.length() && s.charAt(pos)==c) {pos++;return true;} return false; }
+
+    private static String encodeString(String text) {
+        StringBuilder builder = new StringBuilder("\"");
+        for (char ch : text.toCharArray()) {
+            switch (ch) {
+                case '"' -> builder.append("\\\"");
+                case '\\' -> builder.append("\\\\");
+                case '\n' -> builder.append("\\n");
+                case '\r' -> builder.append("\\r");
+                case '\t' -> builder.append("\\t");
+                default -> {
+                    if (ch < 32) {
+                        builder.append(String.format("\\u%04x", (int) ch));
+                    } else {
+                        builder.append(ch);
+                    }
+                }
+            }
+        }
+        builder.append('"');
+        return builder.toString();
+    }
+
+    private static final class Parser {
+
+        private final String input;
+        private int position;
+
+        Parser(String input) {
+            this.input = input;
+        }
+
+        void skipWhitespace() {
+            while (position < input.length() && Character.isWhitespace(input.charAt(position))) {
+                position++;
+            }
+        }
+
+        boolean consume(char expected) {
+            skipWhitespace();
+            if (position < input.length() && input.charAt(position) == expected) {
+                position++;
+                return true;
+            }
+            return false;
+        }
+
         Object value(int depth) {
-            if(depth>40) throw new IllegalArgumentException("JSON nesting limit exceeded.");
-            space(); if(pos>=s.length()) throw new IllegalArgumentException("Incomplete JSON.");
-            char c=s.charAt(pos);
-            if(c=='"') return string();
-            if(consume('{')) { Map<String,Object> m=new LinkedHashMap<>(); if(consume('}'))return m;
-                do { space(); String k=string(); if(!consume(':'))fail(); m.put(k,value(depth+1)); } while(consume(','));
-                if(!consume('}'))fail(); return m; }
-            if(consume('[')) { List<Object> a=new ArrayList<>(); if(consume(']'))return a;
-                do {a.add(value(depth+1));}while(consume(',')); if(!consume(']'))fail();return a; }
-            for(String token:List.of("true","false","null")) if(s.startsWith(token,pos)) {pos+=token.length();return token.equals("null")?null:token.equals("true");}
-            int start=pos; if(pos<s.length()&&s.charAt(pos)=='-')pos++;
-            while(pos<s.length()&&Character.isDigit(s.charAt(pos)))pos++;
-            if(pos<s.length()&&s.charAt(pos)=='.'){pos++;while(pos<s.length()&&Character.isDigit(s.charAt(pos)))pos++;}
-            if(pos<s.length()&&(s.charAt(pos)=='e'||s.charAt(pos)=='E')){pos++;if(pos<s.length()&&(s.charAt(pos)=='+'||s.charAt(pos)=='-'))pos++;while(pos<s.length()&&Character.isDigit(s.charAt(pos)))pos++;}
-            try{return new java.math.BigDecimal(s.substring(start,pos));}catch(Exception e){throw new IllegalArgumentException("Invalid JSON number.");}
+            if (depth > 40) {
+                throw new IllegalArgumentException("JSON nesting limit exceeded.");
+            }
+            skipWhitespace();
+            if (position >= input.length()) {
+                throw new IllegalArgumentException("Incomplete JSON.");
+            }
+
+            char current = input.charAt(position);
+            if (current == '"') {
+                return readString();
+            }
+            if (consume('{')) {
+                return readObject(depth);
+            }
+            if (consume('[')) {
+                return readArray(depth);
+            }
+            for (String literal : List.of("true", "false", "null")) {
+                if (input.startsWith(literal, position)) {
+                    position += literal.length();
+                    if (literal.equals("null")) {
+                        return null;
+                    }
+                    return literal.equals("true");
+                }
+            }
+            return readNumber();
         }
-        String string(){
-            if(!consume('"')){fail();}StringBuilder b=new StringBuilder();
-            while(pos<s.length()){char c=s.charAt(pos++);if(c=='"')return b.toString();if(c<32)fail();
-                if(c=='\\'){if(pos>=s.length())fail();c=s.charAt(pos++);switch(c){
-                    case '"','\\','/' -> b.append(c);case 'b' -> b.append('\b');case 'f' -> b.append('\f');case 'n' -> b.append('\n');case 'r' -> b.append('\r');case 't' -> b.append('\t');
-                    case 'u' -> {if(pos+4>s.length())fail();try{b.append((char)Integer.parseInt(s.substring(pos,pos+4),16));}catch(Exception e){fail();}pos+=4;}
-                    default -> fail();}
-                }else b.append(c);
-            }throw new IllegalArgumentException("Unterminated JSON string.");
+
+        private Map<String, Object> readObject(int depth) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            if (consume('}')) {
+                return map;
+            }
+            do {
+                skipWhitespace();
+                String key = readString();
+                if (!consume(':')) {
+                    fail();
+                }
+                map.put(key, value(depth + 1));
+            } while (consume(','));
+
+            if (!consume('}')) {
+                fail();
+            }
+            return map;
         }
-        void fail(){throw new IllegalArgumentException("Invalid JSON.");}
+
+        private List<Object> readArray(int depth) {
+            List<Object> list = new ArrayList<>();
+            if (consume(']')) {
+                return list;
+            }
+            do {
+                list.add(value(depth + 1));
+            } while (consume(','));
+
+            if (!consume(']')) {
+                fail();
+            }
+            return list;
+        }
+
+        private BigDecimal readNumber() {
+            int start = position;
+            if (position < input.length() && input.charAt(position) == '-') {
+                position++;
+            }
+            while (position < input.length() && Character.isDigit(input.charAt(position))) {
+                position++;
+            }
+            if (position < input.length() && input.charAt(position) == '.') {
+                position++;
+                while (position < input.length() && Character.isDigit(input.charAt(position))) {
+                    position++;
+                }
+            }
+            if (position < input.length() && (input.charAt(position) == 'e' || input.charAt(position) == 'E')) {
+                position++;
+                if (position < input.length() && (input.charAt(position) == '+' || input.charAt(position) == '-')) {
+                    position++;
+                }
+                while (position < input.length() && Character.isDigit(input.charAt(position))) {
+                    position++;
+                }
+            }
+            try {
+                return new BigDecimal(input.substring(start, position));
+            } catch (Exception e) {
+                throw new IllegalArgumentException("Invalid JSON number.");
+            }
+        }
+
+        private String readString() {
+            if (!consume('"')) {
+                fail();
+            }
+            StringBuilder builder = new StringBuilder();
+            while (position < input.length()) {
+                char ch = input.charAt(position++);
+                if (ch == '"') {
+                    return builder.toString();
+                }
+                if (ch < 32) {
+                    fail();
+                }
+                if (ch == '\\') {
+                    if (position >= input.length()) {
+                        fail();
+                    }
+                    char escaped = input.charAt(position++);
+                    switch (escaped) {
+                        case '"', '\\', '/' -> builder.append(escaped);
+                        case 'b' -> builder.append('\b');
+                        case 'f' -> builder.append('\f');
+                        case 'n' -> builder.append('\n');
+                        case 'r' -> builder.append('\r');
+                        case 't' -> builder.append('\t');
+                        case 'u' -> {
+                            if (position + 4 > input.length()) {
+                                fail();
+                            }
+                            try {
+                                int codePoint = Integer.parseInt(input.substring(position, position + 4), 16);
+                                builder.append((char) codePoint);
+                            } catch (Exception e) {
+                                fail();
+                            }
+                            position += 4;
+                        }
+                        default -> fail();
+                    }
+                } else {
+                    builder.append(ch);
+                }
+            }
+            throw new IllegalArgumentException("Unterminated JSON string.");
+        }
+
+        private void fail() {
+            throw new IllegalArgumentException("Invalid JSON.");
+        }
     }
 }

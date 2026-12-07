@@ -10,3 +10,8 @@ The H2 binary is unmodified. The application source is in src/quiz.
 Web edition: PostgreSQL JDBC driver 42.7.13
 Source: https://jdbc.postgresql.org/download/
 License: BSD 2-Clause, bundled in the driver's META-INF/LICENSE.
+
+Review 2 Servlet edition: Java Servlet API 4.0.1 (javax.servlet-api)
+Vendor: GlassFish Community / Oracle Corporation
+License: CDDL + GPLv2 with Classpath Exception (https://oss.oracle.com/licenses/CDDL+GPL-1.1)
+Binary: lib/servlet-api-4.0.1.jar (unmodified Debian/GlassFish javax.servlet-api 4.0.1 JAR).
